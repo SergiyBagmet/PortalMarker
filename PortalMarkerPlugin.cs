@@ -13,7 +13,7 @@ namespace PortalMarker
         {
             harmony = new Harmony("com.serge.portalmarker");
             harmony.PatchAll();
-            
+        
             Debug.Log("[PortalMarker] Мод загружен");
         }
         
