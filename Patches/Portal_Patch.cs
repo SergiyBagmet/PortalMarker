@@ -1,22 +1,58 @@
 using HarmonyLib;
-using BepInEx;
-using UnityEngine;
+
+using PortalMarker.Core;
 
 namespace PortalMarker.Patches
 {
-    [HarmonyPatch(typeof(Piece), "OnPlaced")] // Патчим метод OnPlaced класса Piece, который вызывается при размещении постройки
+    // Патч на строительство портала
+    [HarmonyPatch(typeof(Piece), "OnPlaced")]
     public static class Piece_OnPlaced_Patch
     {
-        private static void Postfix(Piece __instance) // Postfix, чтобы выполнить код после размещения постройки
+        private static void Postfix(Piece __instance)
         {
-            // Проверяем, что это портал
-            var portal = __instance.GetComponent<TeleportWorld>(); // TeleportWorld - это компонент, который есть у порталов в Valheim
-            if (portal != null)
-            {
-                // Да, это портал! Создаем метку.
-                Debug.Log($"[PortalMarker] Построен портал на координатах {portal.transform.position}");
-                // TODO: создать метку на карте
-            }
+            var portal = __instance.GetComponent<TeleportWorld>();
+            if (portal == null) return;
+            
+            var nview = portal.GetComponent<ZNetView>();
+            if (nview == null || !nview.IsValid()) return;
+            
+            // Получаем ZDOID портала
+            ZDOID portalId = nview.GetZDO().m_uid;
+            
+            // Вызываем событие через PortalTracker
+            PortalTracker.Instance?.OnPortalPlaced(portalId, portal);
+        }
+    }
+    
+    // Патч на переименование портала
+    [HarmonyPatch(typeof(TeleportWorld), "RPC_SetTag")]
+    public static class TeleportWorld_RPC_SetTag_Patch
+    {
+        private static void Postfix(TeleportWorld __instance, string tag, string authorId)
+        {
+            var nview = __instance.GetComponent<ZNetView>();
+            if (nview == null || !nview.IsValid()) return;
+            
+            ZDOID portalId = nview.GetZDO().m_uid;
+            
+            // Вызываем событие через PortalTracker
+            PortalTracker.Instance?.OnPortalRenamed(portalId, tag);
+        }
+    }
+    
+    // Патч на удаление портала
+    [HarmonyPatch(typeof(TeleportWorld), "OnDestroy")]
+    public static class TeleportWorld_OnDestroy_Patch
+    {
+        private static void Prefix(TeleportWorld __instance)
+        {
+            var nview = __instance.GetComponent<ZNetView>();
+            if (nview == null || !nview.IsValid()) return;
+            
+            ZDOID portalId = nview.GetZDO().m_uid;
+            
+            // Вызываем событие через PortalTracker
+            PortalTracker.Instance?.OnPortalDestroyed(portalId);
         }
     }
 }
